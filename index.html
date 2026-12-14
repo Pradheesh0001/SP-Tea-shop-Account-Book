@@ -8987,6 +8987,80 @@ setInterval(function(){if(isStaff()){var r=admLoad()[currentUser];if(!r||r.delet
 })();
 </script>
 <script>
+/* ===== Daily Sales animated scene (code-only loop, same style as the Money Machine) ===== */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var dsa={t:0,shown:0,target:0,cash:0,online:0,items:[],coins:[],acc:0,anim:null,speed:.15,drawer:0,flash:0};
+function ensure(){
+  if($('ds-canvas'))return true;var tab=$('salesTab');if(!tab)return false;
+  var c=document.createElement('div');c.className='card';c.id='dsAnimCard';c.style.padding='12px';
+  c.innerHTML='<canvas id="ds-canvas" style="width:100%;max-width:420px;display:block;margin:0 auto;border-radius:18px"></canvas><div id="ds-anim-note" class="hint" style="margin:8px 0 0"></div>';
+  tab.insertBefore(c,tab.firstChild);return true}
+function update(){
+  var d=($('ds-date')||{}).value||todayStr(),m=null;try{m=computeDayMetrics(d)}catch(e){}
+  dsa.cash=m?(m.cashSales||0):0;dsa.online=m?(m.onlineSales||0):0;dsa.target=m?(m.totalSales||0):0;
+  var n=$('ds-anim-note');if(n)n.textContent=dsa.target>0?('🧾 Total sales '+fmtMoney(dsa.target)+'  ·  💵 Cash '+fmtMoney(dsa.cash)+'  ·  📲 Online '+fmtMoney(dsa.online)):'⏳ No sales saved for this day yet. Save the day and watch the till fill.'}
+function step(dt){
+  dsa.t+=dt;dsa.shown+=(dsa.target-dsa.shown)*Math.min(1,dt*3);if(Math.abs(dsa.target-dsa.shown)<.5)dsa.shown=dsa.target;
+  var busy=dsa.target>0;dsa.speed+=((busy?1:.15)-dsa.speed)*Math.min(1,dt*2);
+  var rate=busy?Math.min(3.2,.7+Math.log10(1+dsa.target/100)*.9):.3;dsa.acc+=rate*dt;
+  while(dsa.acc>=1){dsa.acc-=1;dsa.items.push({x:-26})}
+  for(var i=dsa.items.length-1;i>=0;i--){var it=dsa.items[i];it.x+=70*dt*(.35+.65*dsa.speed);
+    if(it.x>=190){dsa.items.splice(i,1);
+      if(busy){var tot=dsa.cash+dsa.online,kind=(tot<=0||Math.random()<dsa.cash/tot)?'c':'o';dsa.coins.push({u:0,k:kind})}}}
+  for(var j=dsa.coins.length-1;j>=0;j--){var c=dsa.coins[j];c.u+=dt/.6;if(c.u>=1){dsa.coins.splice(j,1);dsa.drawer=1;dsa.flash=1}}
+  dsa.drawer=Math.max(0,dsa.drawer-dt*2.5);dsa.flash=Math.max(0,dsa.flash-dt*3)}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function cup(g,x,base,t){
+  g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(x,base+1,19,4,0,0,6.283);g.fill();
+  g.fillStyle='#f1f5f9';g.beginPath();g.ellipse(x,base-2,17,4,0,0,6.283);g.fill();
+  g.fillStyle='#fff7ed';g.beginPath();g.moveTo(x-13,base-26);g.lineTo(x+13,base-26);g.lineTo(x+9,base-3);g.lineTo(x-9,base-3);g.closePath();g.fill();
+  g.fillStyle='#b45309';g.beginPath();g.ellipse(x,base-24,12.4,3,0,0,6.283);g.fill();
+  g.strokeStyle='#fff7ed';g.lineWidth=3;g.beginPath();g.arc(x+14,base-16,6,-1.2,1.2);g.stroke();
+  g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1.6;g.lineCap='round';
+  for(var k=0;k<3;k++){var sx=x+(k-1)*6,o=Math.sin(t*3+k*1.7+x*.05)*3.5,y0=base-30;
+    g.beginPath();g.moveTo(sx,y0);g.quadraticCurveTo(sx+o*2,y0-9,sx+o,y0-19);g.stroke()}}
+function coin(g,x,y,k){
+  g.fillStyle=k==='c'?'#facc15':'#38bdf8';g.strokeStyle=k==='c'?'#ca8a04':'#0284c7';g.lineWidth=1.5;
+  g.beginPath();g.arc(x,y,7.5,0,6.283);g.fill();g.stroke();
+  g.fillStyle=k==='c'?'#854d0e':'#075985';g.font='bold 9px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('\u20b9',x,y+.5)}
+function draw(g){
+  var W=360,H=230,gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#1e1b4b');gr.addColorStop(1,'#4338ca');
+  g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='rgba(255,255,255,.9)';g.font='bold 12px sans-serif';g.fillText('Daily Sales Till',14,22);
+  g.fillStyle='#facc15';g.beginPath();g.arc(18,36,4,0,6.283);g.fill();g.fillStyle='rgba(255,255,255,.75)';g.font='10px sans-serif';g.fillText('Cash',26,39.5);
+  g.fillStyle='#38bdf8';g.beginPath();g.arc(66,36,4,0,6.283);g.fill();g.fillStyle='rgba(255,255,255,.75)';g.fillText('Online',74,39.5);
+  /* counter */
+  var cg=g.createLinearGradient(0,188,0,H);cg.addColorStop(0,'#92400e');cg.addColorStop(1,'#78350f');g.fillStyle=cg;g.fillRect(0,188,W,H-188);
+  g.fillStyle='#b45309';g.fillRect(0,188,W,3);
+  /* till */
+  var open=dsa.drawer;g.fillStyle='#cbd5e1';rr(g,232,98,112,92,8);g.fill();
+  g.fillStyle='#94a3b8';rr(g,232,168,112,22+open*8,6);g.fill();g.fillStyle='#64748b';g.fillRect(272,176+open*4,32,4);
+  g.fillStyle='#0f172a';rr(g,242,106,92,32,5);g.fill();
+  g.fillStyle=dsa.flash>0?'#bbf7d0':'#4ade80';g.font='bold 15px monospace';g.textAlign='right';g.textBaseline='middle';
+  g.fillText('\u20b9'+Math.round(dsa.shown).toLocaleString('en-IN'),328,123);
+  g.fillStyle='#e2e8f0';for(var r=0;r<2;r++)for(var c=0;c<5;c++){g.beginPath();g.arc(252+c*17,148+r*10,3.2,0,6.283);g.fill()}
+  /* cups */
+  for(var i=0;i<dsa.items.length;i++)cup(g,dsa.items[i].x,186,dsa.t);
+  /* flying coins */
+  for(var j=0;j<dsa.coins.length;j++){var cn=dsa.coins[j],u=cn.u,x=196+(268-196)*u,y=160+(104-160)*u-52*Math.sin(Math.PI*u);coin(g,x,y,cn.k)}
+  if(dsa.target<=0){g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='rgba(255,255,255,'+(.45+.3*Math.sin(dsa.t*2.5))+')';g.font='11px sans-serif';g.fillText('Waiting for sales...',14,214)}}
+function start(){
+  if(dsa.anim||!ensure())return;var cv=$('ds-canvas');if(!cv)return;
+  var dpr=Math.min(2,window.devicePixelRatio||1);cv.width=360*dpr;cv.height=230*dpr;
+  var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){dsa.shown=dsa.target;step(.01);draw(g);return}
+  var last=performance.now();
+  function frame(now){var tab=$('salesTab');if(!tab||tab.classList.contains('hidden')||document.hidden){dsa.anim=null;return}
+    var dt=Math.min(.05,(now-last)/1000);last=now;step(dt);draw(g);dsa.anim=requestAnimationFrame(frame)}
+  dsa.anim=requestAnimationFrame(frame)}
+function refresh(){try{ensure();update();start()}catch(e){}}
+['loadDailySalesForm','saveDailySales','toggleCloseDay'].forEach(function(f){var o=window[f];if(typeof o!=='function')return;
+  window[f]=function(){var r=o.apply(this,arguments);try{Promise.resolve(r).then(refresh,refresh)}catch(e){refresh()}return r}});
+document.addEventListener('visibilitychange',function(){var tab=$('salesTab');if(!document.hidden&&tab&&!tab.classList.contains('hidden'))refresh()});
+})();
+</script>
+<script>
 /* ===== Smooth animations (CSS only, switched off automatically if the phone has reduced motion on) ===== */
 (function(){
 var st=document.createElement('style');st.textContent=
