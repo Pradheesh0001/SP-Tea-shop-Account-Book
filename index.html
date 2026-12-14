@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Udhar Book</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#4f46e5">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <script>
 window.addEventListener('error', function(e){
   var d = document.createElement('div');
@@ -8980,6 +8985,41 @@ authLinks();
 /* a staff login removed/disabled by admin on another phone ends the session after sync */
 setInterval(function(){if(isStaff()){var r=admLoad()[currentUser];if(!r||r.deleted||r.active===false){alert('Your login was disabled by the admin.');logout()}}},30000);
 })();
+</script>
+<script>
+/* ===== Smooth animations (CSS only, switched off automatically if the phone has reduced motion on) ===== */
+(function(){
+var st=document.createElement('style');st.textContent=
+'@keyframes ubUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}'
++'@keyframes ubFade{from{opacity:0}to{opacity:1}}'
++'@keyframes ubPop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}'
++'@keyframes ubSheet{from{opacity:0;transform:translateY(36px)}to{opacity:1;transform:none}}'
++'@keyframes ubBanner{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}'
++'@keyframes ubGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}'
++'@keyframes ubBounce{0%{transform:none}40%{transform:translateY(-4px) scale(1.15)}100%{transform:none}}'
++'.tab-enter>*{animation:ubUp .42s cubic-bezier(.2,.7,.2,1) both}'
++'.tab-enter>*:nth-child(2){animation-delay:.05s}.tab-enter>*:nth-child(3){animation-delay:.1s}.tab-enter>*:nth-child(4){animation-delay:.15s}'
++'.tab-enter>*:nth-child(5){animation-delay:.2s}.tab-enter>*:nth-child(6){animation-delay:.25s}.tab-enter>*:nth-child(7){animation-delay:.3s}.tab-enter>*:nth-child(n+8){animation-delay:.35s}'
++'.tab-enter .at-bar i{transform-origin:left;animation:ubGrow .9s cubic-bezier(.2,.7,.2,1) .2s both}'
++'#authView{animation:ubPop .5s ease both}'
++'#dashView:not(.hidden){animation:ubFade .4s ease both}'
++'#banner{animation:ubBanner .3s ease both}'
++'#enhSheetBody{animation:ubSheet .3s cubic-bezier(.2,.7,.2,1) both}'
++'#bnav button.on b{animation:ubBounce .38s ease}'
++'button{transition:transform .12s ease,background-color .2s ease,box-shadow .2s ease,filter .15s ease}'
++'button:active{transform:scale(.96)}'
++'@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}';
+document.head.appendChild(st);
+var _at=window.activateTab;
+if(typeof _at==='function')window.activateTab=function(n){
+  var r=_at.apply(this,arguments);
+  try{var p=document.getElementById(n+'Tab');if(p){p.classList.remove('tab-enter');void p.offsetWidth;p.classList.add('tab-enter');clearTimeout(p._ubT);p._ubT=setTimeout(function(){p.classList.remove('tab-enter')},1000)}}catch(e){}
+  return r};
+})();
+</script>
+<script>
+/* installable app: offline shell via service worker */
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}}catch(e){}
 </script>
 </body>
 </html>
