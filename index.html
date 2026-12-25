@@ -684,6 +684,7 @@ window.addEventListener('error', function(e){
         <div id="todayPaidList"></div>
       </div>
 
+      <button type="button" onclick="voOpen()" style="background:linear-gradient(135deg,var(--brand),var(--brand2));">🎤 Voice entry</button>
       <input id="searchBox" placeholder="🔍 Search customers" oninput="renderCustomers()">
       <div class="card" id="custListCard" style="padding:6px 14px;"></div>
       <button style="background:var(--brand);" onclick="showAddCustomer()">+ Add Customer</button>
@@ -8984,6 +8985,118 @@ authLinks();
 })();
 /* a staff login removed/disabled by admin on another phone ends the session after sync */
 setInterval(function(){if(isStaff()){var r=admLoad()[currentUser];if(!r||r.deleted||r.active===false){alert('Your login was disabled by the admin.');logout()}}},30000);
+})();
+</script>
+<script>
+/* ===== Voice entry for Udhar Ledger: say "Raju 50 tea" or "Raju paid 100" ===== */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var EN={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+var TA={'ஒன்று':1,'ஒரு':1,'இரண்டு':2,'மூன்று':3,'நான்கு':4,'ஐந்து':5,'ஆறு':6,'ஏழு':7,'எட்டு':8,'ஒன்பது':9,'பத்து':10,'இருபது':20,'முப்பது':30,'நாற்பது':40,'ஐம்பது':50,'அறுபது':60,'எழுபது':70,'எண்பது':80,'தொண்ணூறு':90,'இருநூறு':200,'முன்னூறு':300,'நானூறு':400,'ஐநூறு':500,'அறுநூறு':600,'எழுநூறு':700,'எண்ணூறு':800,'தொள்ளாயிரம்':900};
+var HUN={hundred:1,'நூறு':1},THO={thousand:1,'ஆயிரம்':1};
+var PAYW=['paid','pay','paying','payment','received','receive','returned','settled','gave','given','கொடுத்தார்','கொடுத்தாங்க','கட்டினார்','கட்டினான்','செலுத்தினார்','திருப்பிக்','கட்டிட்டார்'];
+var FILL=['rupees','rupee','rs','rupay','rupaya','ரூபாய்','ரூபா','udhar','credit','pay','paid','paying','payment','received','receive','returned','settled','gave','given','to','for','of','and','the','got','took','ku','kku','க்கு','உதார்','கடன்','கொடுத்தார்','கொடுத்தாங்க','கட்டினார்','கட்டினான்','செலுத்தினார்','திருப்பிக்','கட்டிட்டார்','add','entry'];
+function norm(w){return String(w||'').toLowerCase().replace(/[^\p{L}\p{N}\u0B80-\u0BFF.,]/gu,'')}
+function numTok(w){var m=/^\D{0,3}(\d[\d,]*(?:\.\d+)?)\D{0,4}$/.exec(w);return m?parseFloat(m[1].replace(/,/g,'')):null}
+function lev(a,b){var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++){d[i]=[i]}for(j=0;j<=n;j++)d[0][j]=j;
+  for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+function parse(text,customers){
+  var raw=String(text||'').trim(),toks=raw.split(/\s+/).filter(Boolean),w=toks.map(norm);
+  /* number runs */
+  var runs=[],i=0;
+  while(i<w.length){var t=w[i],v=numTok(toks[i]);
+    if(v!==null&&v>0){runs.push({s:i,e:i,v:v});i++;continue}
+    if(EN[t]!==undefined||TA[t]!==undefined||HUN[t]||THO[t]){
+      var s=i,cur=0,tot=0;
+      while(i<w.length&&(EN[w[i]]!==undefined||TA[w[i]]!==undefined||HUN[w[i]]||THO[w[i]]||(w[i]==='and'&&i+1<w.length&&(EN[w[i+1]]!==undefined||HUN[w[i+1]])))){
+        var x=w[i];if(x==='and'){i++;continue}
+        if(THO[x]){tot+=(cur||1)*1000;cur=0}else if(HUN[x]){if(cur>0&&cur<10)cur*=100;else cur+=100}else cur+=(EN[x]!==undefined?EN[x]:TA[x]);i++}
+      var val=tot+cur;if(val>0)runs.push({s:s,e:i-1,v:val});continue}
+    i++}
+  var amt=0,pick=null;runs.forEach(function(r){if(r.v>amt){amt=r.v;pick=r}});
+  var type='credit';w.forEach(function(t){if(PAYW.indexOf(t)>=0)type='payment'});
+  /* customer match: full name, or first name (spelling can be a little off) */
+  var best=null,bs=0,hitBest={};
+  customers.forEach(function(c){
+    var ct=String(c.name||'').toLowerCase().split(/\s+/).map(norm).filter(Boolean),nm=ct.join(' '),sc=0,hit={};
+    var joined=w.join(' ');
+    if(nm&&joined.indexOf(nm)>=0){sc=100+nm.length;w.forEach(function(x,wi){if(ct.indexOf(x)>=0)hit[wi]=1})}
+    else if(ct.length){var p=ct[0];w.forEach(function(x,wi){
+      if(!x||!p)return;
+      if(x===p){if(60>sc){sc=60;hit={}}hit[wi]=1}
+      else if(p.length>=4&&x.length>=4&&(lev(x,p)<=1||(lev(x,p)<=2&&x[0]===p[0]))&&sc<40){sc=40;hit={};hit[wi]=1}})}
+    if(sc>bs){bs=sc;best=c;hitBest=hit}});
+  /* note and new-name candidate */
+  var skip={};if(pick)for(var k=pick.s;k<=pick.e;k++)skip[k]=1;
+  var note=[],cand=[],seenStop=false;
+  w.forEach(function(t,ix){
+    if(skip[ix]){seenStop=true;return}
+    if(!t)return;
+    if(numTok(toks[ix])!==null){seenStop=true;note.push(toks[ix]);return}
+    var isFill=FILL.indexOf(t)>=0;if(isFill){seenStop=true;return}
+    if(best&&hitBest[ix])return;
+    if(!seenStop)cand.push(toks[ix]);
+    note.push(toks[ix])});
+  var nameGuess=best?'':cand.slice(0,2).join(' ');
+  if(!best&&nameGuess){var ng=nameGuess.split(/\s+/);note=note.filter(function(x,ix){return ng.indexOf(x)<0||ix>=ng.length})}
+  return {customer:bs>0?best:null,type:type,amount:amt,note:note.join(' ').trim(),nameGuess:nameGuess.replace(/\b(\p{L})/gu,function(m){return m.toUpperCase()})}}
+/* ---- UI ---- */
+var cssEl=document.createElement('style');cssEl.textContent='@keyframes voPulse{0%,100%{box-shadow:0 0 0 0 rgba(225,29,72,.5)}50%{box-shadow:0 0 0 10px rgba(225,29,72,0)}}.vo-live{animation:voPulse 1s infinite;background:#e11d48!important}.vo-lab{font-size:.72rem;font-weight:700;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}';
+document.head.appendChild(cssEl);
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,last=null;
+function build(){
+  if($('voOverlay'))return;var o=document.createElement('div');o.id='voOverlay';
+  o.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.55);display:none;align-items:flex-end;justify-content:center';
+  o.innerHTML='<div style="width:100%;max-width:520px;background:var(--card);color:var(--text);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;box-sizing:border-box">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🎤 Voice entry</h3><button type="button" class="ghost" style="width:auto;margin:0;padding:6px 12px" onclick="voClose()">✕</button></div>'
+   +'<div class="hint" style="text-align:left;margin:6px 0 10px">Say “Raju 50 tea” to add udhar, or “Raju paid 100” to record a payment.</div>'
+   +'<div style="display:flex;gap:8px"><button type="button" id="vo-en" style="margin:0" onclick="voListen(\'en-IN\')">🎤 English</button><button type="button" id="vo-ta" style="margin:0" onclick="voListen(\'ta-IN\')">🎤 தமிழ்</button></div>'
+   +'<div id="vo-status" class="hint" style="text-align:left;min-height:1.2em"></div>'
+   +'<div class="vo-lab">Or type / use keyboard mic</div><div style="display:flex;gap:8px"><input id="vo-text" placeholder="Raju 50 tea" style="margin:0;flex:1"><button type="button" class="ghost" style="width:auto;margin:0;padding:0 16px" onclick="voParse()">Check</button></div>'
+   +'<div id="vo-result"></div></div>';
+  document.body.appendChild(o)}
+window.voOpen=function(){build();$('voOverlay').style.display='flex';$('vo-text').value='';$('vo-result').innerHTML='';$('vo-status').textContent=''};
+window.voClose=function(){try{if(rec)rec.abort()}catch(e){}stopLive();var o=$('voOverlay');if(o)o.style.display='none'};
+function stopLive(){['vo-en','vo-ta'].forEach(function(i){var b=$(i);if(b)b.classList.remove('vo-live')})}
+window.voListen=function(lang){
+  var st=$('vo-status');
+  if(!SR){st.textContent='Voice is not supported in this browser. Type below or tap the mic on your keyboard.';$('vo-text').focus();return}
+  try{if(rec)rec.abort()}catch(e){}
+  rec=new SR();rec.lang=lang;rec.interimResults=false;rec.maxAlternatives=1;
+  var b=$(lang==='ta-IN'?'vo-ta':'vo-en');stopLive();b.classList.add('vo-live');st.textContent='Listening... speak now';
+  rec.onresult=function(e){var t=e.results[0][0].transcript;$('vo-text').value=t;st.textContent='Heard: “'+t+'”';voParse()};
+  rec.onerror=function(e){stopLive();st.textContent=(e.error==='not-allowed'?'Microphone is blocked. Allow it in browser settings, or type below.':'Could not hear clearly. Try again or type below.')};
+  rec.onend=function(){stopLive()};
+  try{rec.start()}catch(e){stopLive();st.textContent='Could not start the microphone.'}};
+window.voParse=function(){
+  var txt=($('vo-text').value||'').trim();if(!txt){$('vo-status').textContent='Say or type something first.';return}
+  var cs=loadCustomers(),p=parse(txt,cs);last=p;
+  var opts='<option value="">— choose customer —</option>';
+  if(!p.customer&&p.nameGuess)opts+='<option value="__new__" selected>➕ New customer: '+esc(p.nameGuess)+'</option>';
+  else opts+='<option value="__new__">➕ New customer</option>';
+  cs.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))}).forEach(function(c){opts+='<option value="'+esc(String(c.id))+'"'+(p.customer&&p.customer.id===c.id?' selected':'')+'>'+esc(c.name)+'</option>'});
+  $('vo-result').innerHTML='<div class="vo-lab">Customer</div><select id="vo-cust" onchange="voNewToggle()">'+opts+'</select>'
+   +'<input id="vo-newname" placeholder="New customer name" value="'+esc(p.nameGuess||'')+'" style="display:'+((!p.customer&&p.nameGuess)?'block':'none')+'">'
+   +'<div class="vo-lab">Type</div><select id="vo-type"><option value="credit"'+(p.type==='credit'?' selected':'')+'>➕ Udhar (credit)</option><option value="payment"'+(p.type==='payment'?' selected':'')+'>✅ Payment received</option></select>'
+   +'<div class="vo-lab">Amount (₹)</div><input id="vo-amt" type="number" inputmode="numeric" min="0" value="'+(p.amount||'')+'">'
+   +'<div class="vo-lab">Note</div><input id="vo-note" value="'+esc(p.note||'')+'" placeholder="e.g. tea">'
+   +'<button type="button" style="background:var(--paid);margin-top:14px" onclick="voSave()">💾 Save entry</button>'};
+window.voNewToggle=function(){var n=$('vo-newname');if(n)n.style.display=$('vo-cust').value==='__new__'?'block':'none'};
+window.voSave=function(){
+  var sel=$('vo-cust').value,type=$('vo-type').value,amt=Number($('vo-amt').value)||0,note=($('vo-note').value||'').trim();
+  if(!sel){showBanner('Choose a customer');return}
+  if(amt<=0){showBanner('Enter a valid amount');return}
+  var cs=loadCustomers(),cust=null;
+  if(sel==='__new__'){var nm=($('vo-newname').value||'').trim();if(!nm){showBanner('Enter the new customer name');return}
+    cust={id:Date.now(),name:nm,phone:'',createdAt:Date.now()};cs.push(cust);saveCustomers(cs)}
+  else cust=cs.find(function(c){return String(c.id)===sel});
+  if(!cust){showBanner('Customer not found');return}
+  var tx=loadTxns(),r={id:uid(),customerId:cust.id,type:type,amount:amt,note:note,date:Date.now(),updatedAt:Date.now()};
+  if(type==='payment')r.method='cash';
+  tx.push(r);saveTxns(tx);
+  voClose();try{renderCustomers()}catch(e){}
+  showBanner((type==='credit'?'➕ ':'✅ ')+cust.name+': ₹'+amt+(type==='credit'?' udhar added':' payment recorded')+(note?' ('+note+')':''));
+  afterDataChange()};
 })();
 </script>
 <script>
