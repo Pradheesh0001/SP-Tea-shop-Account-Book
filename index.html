@@ -495,6 +495,7 @@ window.addEventListener('error', function(e){
       <button id="tab-purchase-btn" onclick="showPurchaseTab()" class="ghost" style="margin-top:0;">🛒 Procurement</button>
       <button id="tab-staff-btn" onclick="showStaffTab()" class="ghost" style="margin-top:0;">👷 Staff Attendance</button>
       <button id="tab-admin-btn" onclick="showAdminTab()" class="ghost" style="margin-top:0;">🔐 Admin</button>
+      <button id="tab-debt-btn" onclick="showDebtTab()" class="ghost" style="margin-top:0;">💪 Debt Beast</button>
       <button class="ghost sideNavSettings" onclick="showSettings()">⚙️ Settings</button>
     </nav>
     <div class="mainContent">
@@ -694,6 +695,7 @@ window.addEventListener('error', function(e){
     <!-- PERSONAL EXPENSES TAB -->
     <div id="staffTab" class="hidden"></div>
     <div id="adminTab" class="hidden"></div>
+    <div id="debtTab" class="hidden"></div>
     <div id="personalTab" class="hidden">
       <div class="card" style="background:rgba(31,111,235,0.08);">
         <div style="font-size:0.8rem; color:var(--muted);">🤲 In Hand Online Profit <span id="pe-sinceLabel">(reference, from Dashboard)</span></div>
@@ -1568,7 +1570,7 @@ function mergeRemoteData(remote){
 }
 
 function buildPayload(){
-  return { exportedAt: new Date().toISOString(), users: loadUsers(), customers: loadCustomers(), transactions: loadTxns(), expenses: loadExpenses(), deletedExpenseIds: loadDeletedExpenseIds(), customCategories: loadCustomCats(), dailySales: loadDailySalesAll(), personalExpenses: loadPersonalExpenses(), deletedPersonalExpenseIds: loadPeDeletedIds(), personalCategories: loadPeCustomCats(), purchaseList: loadPurchaseList(), deletedPurchaseIds: loadPlDeletedIds(), purchaseTrash: loadPlTrash(), deletedTrashIds: loadPlTrashDeleted(), peReset: loadPeReset(), peCycles: loadPeCycles(), poHistory: loadPoHistory(), deletedPoIds: loadPoDeleted(), deletedTxnIds: loadTxnDeleted(), deletedCustomerIds: loadCustDeleted(), deletedCycleIds: loadCycleDeleted(), peBudgets: loadPeBudgets(), upi: loadUpi(), forecastCfg: loadFcCfg(), events: loadFcEvents(), deletedEventIds: loadFcEvtDeleted(), staff: (typeof loadStaff==='function'?loadStaff():[]), attendance: (typeof loadAtt==='function'?loadAtt():{}), staffLogins: (typeof admLoad==='function'?admLoad():{}) };
+  return { exportedAt: new Date().toISOString(), users: loadUsers(), customers: loadCustomers(), transactions: loadTxns(), expenses: loadExpenses(), deletedExpenseIds: loadDeletedExpenseIds(), customCategories: loadCustomCats(), dailySales: loadDailySalesAll(), personalExpenses: loadPersonalExpenses(), deletedPersonalExpenseIds: loadPeDeletedIds(), personalCategories: loadPeCustomCats(), purchaseList: loadPurchaseList(), deletedPurchaseIds: loadPlDeletedIds(), purchaseTrash: loadPlTrash(), deletedTrashIds: loadPlTrashDeleted(), peReset: loadPeReset(), peCycles: loadPeCycles(), poHistory: loadPoHistory(), deletedPoIds: loadPoDeleted(), deletedTxnIds: loadTxnDeleted(), deletedCustomerIds: loadCustDeleted(), deletedCycleIds: loadCycleDeleted(), peBudgets: loadPeBudgets(), upi: loadUpi(), forecastCfg: loadFcCfg(), events: loadFcEvents(), deletedEventIds: loadFcEvtDeleted(), staff: (typeof loadStaff==='function'?loadStaff():[]), attendance: (typeof loadAtt==='function'?loadAtt():{}), staffLogins: (typeof admLoad==='function'?admLoad():{}), debts: (typeof debtLoad==='function'?debtLoad():{}) };
 }
 let syncDirty = false, syncBusy = false;
 async function syncToDrive(){
@@ -1747,7 +1749,7 @@ function showDashboard(){
   showMachineTab();
 }
 
-const TABS = ['machine','dashboard','forecast','sales','expenses','customers','personal','purchase','staff','admin'];
+const TABS = ['machine','dashboard','forecast','sales','expenses','customers','personal','purchase','staff','admin','debt'];
 function activateTab(name){
   TABS.forEach(t=>{
     const panel = document.getElementById(t+'Tab');
@@ -7689,7 +7691,7 @@ document.querySelectorAll('label').forEach(function(l){
 (function(){
 var $=function(i){return document.getElementById(i)},LS=localStorage;
 var NAV=[['machine','🏠','Home','showMachineTab'],['dashboard','📊','Analytics','showDashboardTab'],['customers','📒','Ledger','showCustomersTab'],['sales','💵','Sales','showSalesTab']];
-var MORE=[['🔮 Demand Forecast','showForecastTab'],['💸 Shop Expenses','showExpensesTab'],['🧍 Personal Finance','showPersonalTab'],['🛒 Procurement','showPurchaseTab'],['👷 Staff Attendance','showStaffTab'],['🔐 Admin','showAdminTab']];
+var MORE=[['🔮 Demand Forecast','showForecastTab'],['💸 Shop Expenses','showExpensesTab'],['🧍 Personal Finance','showPersonalTab'],['🛒 Procurement','showPurchaseTab'],['👷 Staff Attendance','showStaffTab'],['🔐 Admin','showAdminTab'],['💪 Debt Beast','showDebtTab']];
 function nav(){var h='';NAV.forEach(function(n){h+='<button id="bn-'+n[0]+'" onclick="enhTab(\''+n[3]+'\')"><b>'+n[1]+'</b>'+n[2]+'</button>'});
 h+='<button id="bn-more" onclick="enhMore()"><b>☰</b>More</button>';$('bnav').innerHTML=h}
 function mark(){var d=$('dashView'),ov=!d||d.classList.contains('hidden'),any=false;NAV.forEach(function(n){var p=$(n[0]+'Tab'),b=$('bn-'+n[0]),on=!ov&&p&&!p.classList.contains('hidden');if(b)b.classList.toggle('on',!!on);if(on)any=true});var m=$('bn-more');if(m)m.classList.toggle('on',!ov&&!any)}
@@ -8295,6 +8297,7 @@ function stfSalesRefresh(){var inp=document.getElementById('ds-staffsal'),dt=doc
 var _ldsf=window.loadDailySalesForm;if(_ldsf)window.loadDailySalesForm=function(){var r=_ldsf.apply(this,arguments);try{stfSalesRefresh()}catch(e){}return r};
 /* Drive sync merge */
 function mergeStaffRemote(remote){
+  try{if(remote.debts&&typeof remote.debts==='object'&&typeof debtLoad==='function'){var dl=debtLoad();Object.keys(remote.debts).forEach(function(k){var r=remote.debts[k],e=dl[k];if(!e||(r.updatedAt||0)>(e.updatedAt||0))dl[k]=r});debtSave(dl)}}catch(e){}
   try{if(remote.staffLogins&&typeof remote.staffLogins==='object'&&typeof admLoad==='function'){var l=admLoad();Object.keys(remote.staffLogins).forEach(function(k){var r=remote.staffLogins[k],e=l[k];if(!e||(r.updatedAt||0)>(e.updatedAt||0))l[k]=r});admSave(l)}}catch(e){}
   if(Array.isArray(remote.staff)){var m={};loadStaff().forEach(function(s){m[s.id]=s});remote.staff.forEach(function(s){var ex=m[s.id];if(!ex||(s.updatedAt||0)>(ex.updatedAt||0))m[s.id]=s});saveStaff(Object.keys(m).map(function(k){return m[k]}))}
   if(remote.attendance&&typeof remote.attendance==='object'){var a=loadAtt();Object.keys(remote.attendance).forEach(function(d){Object.keys(remote.attendance[d]).forEach(function(id){var r=remote.attendance[d][id];a[d]=a[d]||{};var ex=a[d][id];if(!ex||(r.at||0)>(ex.at||0))a[d][id]=r})});saveAtt(a)}}
@@ -9097,6 +9100,212 @@ window.voSave=function(){
   voClose();try{renderCustomers()}catch(e){}
   showBanner((type==='credit'?'➕ ':'✅ ')+cust.name+': ₹'+amt+(type==='credit'?' udhar added':' payment recorded')+(note?' ('+note+')':''));
   afterDataChange()};
+})();
+</script>
+<script>
+/* ===== Debt Beast: enter all your credits, pay monthly, watch the beast lose power. Debt free = Diwali blast ===== */
+(function(){
+var $=function(i){return document.getElementById(i)},LS=localStorage,KEY='udhar_debts_v1';
+function isStaff(){return LS.getItem('udhar_role')==='staff'}
+window.debtLoad=function(){try{return JSON.parse(LS.getItem(KEY)||'{}')||{}}catch(e){return {}}};
+window.debtSave=function(o){LS.setItem(KEY,JSON.stringify(o))};
+function list(){var o=debtLoad();return Object.keys(o).map(function(k){return o[k]}).filter(function(d){return d&&!d.deleted}).sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)})}
+function paidOf(d){return (d.payments||[]).reduce(function(s,p){return s+(Number(p.amount)||0)},0)}
+function leftOf(d){return Math.max(0,(Number(d.principal)||0)-paidOf(d))}
+function totals(){var L=list(),pr=0,left=0,emi=0,paid=0;L.forEach(function(d){var p=Number(d.principal)||0;pr+=p;var l=leftOf(d);left+=l;paid+=p-l;if(l>0)emi+=Number(d.emi)||0});return {n:L.length,principal:pr,left:left,paid:paid,emi:emi}}
+function inr(n){return '\u20b9'+Math.round(n||0).toLocaleString('en-IN')}
+function short(n){n=Math.round(n||0);if(n>=1e7)return '\u20b9'+(n/1e7).toFixed(2)+' Cr';if(n>=1e5)return '\u20b9'+(n/1e5).toFixed(2)+' L';return inr(n)}
+function power(T){return T.principal>0?Math.max(0,Math.min(1,T.left/T.principal)):0}
+function tier(T,p){if(T.n===0)return 'SLEEPING \ud83d\ude34';if(T.left<=0)return 'DEFEATED \ud83c\udfc6';if(p>=.75)return 'RAGE MODE \ud83d\ude21';if(p>=.5)return 'ANGRY \ud83d\udc4a';if(p>=.25)return 'WEAKENING \ud83d\ude24';if(p>.05)return 'ALMOST DOWN \ud83e\udd74';return 'BARELY STANDING \ud83d\ude35'}
+var st={t:0,shown:null,hit:0,dmg:[],emb:[],anim:null};
+var open={};
+
+/* ---------- drawing ---------- */
+function mix(a,b,t){return 'rgb('+Math.round(a[0]+(b[0]-a[0])*t)+','+Math.round(a[1]+(b[1]-a[1])*t)+','+Math.round(a[2]+(b[2]-a[2])*t)+')'}
+function limb(g,x1,y1,x2,y2,w,c){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function ell(g,x,y,rx,ry,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,6.283);g.fill()}
+function beast(g,t,pw,mode){
+  var c1=mix([150,172,152],[74,222,128],Math.min(1,pw*1.25)),c2=mix([105,128,112],[22,163,74],Math.min(1,pw*1.25)),dk=mix([70,92,80],[21,110,55],Math.min(1,pw*1.25));
+  var rate=2+pw*5,pound=mode?0:Math.max(0,Math.sin(t*rate)),pound2=mode?0:Math.max(0,Math.sin(t*rate+Math.PI));
+  var sag=mode?10:0;
+  g.save();g.scale(1,1+.018*Math.sin(t*3.2));
+  /* legs, feet */
+  limb(g,-28,-96,-31,-10,42,c2);limb(g,28,-96,31,-10,42,c2);ell(g,-35,-5,26,9,dk);ell(g,35,-5,26,9,dk);
+  /* shorts */
+  g.fillStyle='#7f1d1d';g.beginPath();g.moveTo(-54,-112+sag/2);g.lineTo(54,-112+sag/2);g.lineTo(62,-62);g.lineTo(10,-52);g.lineTo(0,-66);g.lineTo(-10,-52);g.lineTo(-62,-62);g.closePath();g.fill();
+  g.fillStyle='#450a0a';g.fillRect(-54,-116+sag/2,108,10);
+  /* torso */
+  var gr=g.createLinearGradient(0,-170,0,-100);gr.addColorStop(0,c1);gr.addColorStop(1,c2);g.fillStyle=gr;
+  g.beginPath();g.moveTo(-82,-150+sag);g.quadraticCurveTo(0,-180+sag,82,-150+sag);g.lineTo(50,-108);g.lineTo(-50,-108);g.closePath();g.fill();
+  g.strokeStyle=dk;g.lineWidth=2.2;g.lineCap='round';
+  g.beginPath();g.moveTo(0,-160+sag);g.lineTo(0,-110);g.stroke();
+  g.beginPath();g.arc(-24,-142+sag,24,.15,Math.PI-.4);g.stroke();g.beginPath();g.arc(24,-142+sag,24,.4,Math.PI-.15);g.stroke();
+  for(var r=0;r<3;r++){g.beginPath();g.moveTo(-18,-128+r*7+sag/2);g.lineTo(-3,-128+r*7+sag/2);g.moveTo(3,-128+r*7+sag/2);g.lineTo(18,-128+r*7+sag/2);g.stroke()}
+  /* arms */
+  function arm(side,p){var sx=side*86,sy=-146+sag,fx,fy;
+    if(mode){fx=side*(104+Math.sin(t*1.5+side)*3);fy=-72+Math.sin(t*2)*2}
+    else{fx=side*(104-(104-24)*p);fy=-92+(-132+92)*p}
+    var ex=(sx+fx)/2+side*26,ey=(sy+fy)/2+16;
+    limb(g,sx,sy,ex,ey,36,c1);limb(g,ex,ey,fx,fy,32,c1);
+    ell(g,sx,sy,26,24,c1);
+    g.fillStyle=c1;g.strokeStyle=dk;g.lineWidth=2;g.beginPath();g.arc(fx,fy,20,0,6.283);g.fill();g.stroke();
+    g.beginPath();g.moveTo(fx-9,fy-6);g.lineTo(fx+9,fy-6);g.moveTo(fx-9,fy+2);g.lineTo(fx+9,fy+2);g.stroke()}
+  arm(-1,pound);arm(1,pound2);
+  /* head */
+  g.save();var hy=-170+sag+(mode?6:0);g.translate(0,hy);if(mode===1)g.rotate(Math.sin(t*2)*.12);
+  g.fillStyle=c1;g.beginPath();g.arc(0,0,26,0,6.283);g.fill();g.fillStyle=c2;g.beginPath();g.moveTo(-20,8);g.lineTo(20,8);g.lineTo(16,30);g.lineTo(-16,30);g.closePath();g.fill();
+  g.fillStyle='#f5e6c8';g.strokeStyle='#a16207';g.lineWidth=1.5;g.beginPath();g.moveTo(-20,-18);g.quadraticCurveTo(-34,-30,-32,-52);g.quadraticCurveTo(-22,-38,-12,-26);g.closePath();g.fill();g.stroke();g.beginPath();g.moveTo(20,-18);g.quadraticCurveTo(34,-30,32,-52);g.quadraticCurveTo(22,-38,12,-26);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#3b0a0a';g.beginPath();g.moveTo(-26,-8);g.lineTo(-22,-30);g.lineTo(-12,-18);g.lineTo(-6,-36);g.lineTo(2,-20);g.lineTo(10,-36);g.lineTo(16,-18);g.lineTo(24,-30);g.lineTo(26,-8);g.quadraticCurveTo(0,-20,-26,-8);g.fill();
+  g.strokeStyle='#052e16';g.lineWidth=5;g.lineCap='round';
+  if(mode===2){g.lineWidth=3;g.beginPath();g.moveTo(-16,-2);g.lineTo(-6,-2);g.moveTo(6,-2);g.lineTo(16,-2);g.stroke()}
+  else if(mode===1){g.lineWidth=3;[-11,11].forEach(function(x){g.beginPath();g.moveTo(x-5,-7);g.lineTo(x+5,3);g.moveTo(x+5,-7);g.lineTo(x-5,3);g.stroke()});g.lineWidth=4;g.beginPath();g.moveTo(-20,-12);g.lineTo(-5,-10);g.moveTo(20,-12);g.lineTo(5,-10);g.stroke()}
+  else{g.beginPath();g.moveTo(-20,-12);g.lineTo(-4,-3);g.moveTo(20,-12);g.lineTo(4,-3);g.stroke();
+    ell(g,-11,0,6,4.5,'#fff');ell(g,11,0,6,4.5,'#fff');var eye=pw>.45?'#dc2626':'#111827';ell(g,-10,1,2.8,3.2,eye);ell(g,10,1,2.8,3.2,eye);
+    if(pw>.6){var ga=.25+.15*Math.sin(t*9);g.fillStyle='rgba(239,68,68,'+ga+')';g.beginPath();g.arc(-11,0,10,0,6.283);g.arc(11,0,10,0,6.283);g.fill()}}
+  if(mode===2){g.fillStyle='#052e16';g.fillRect(-7,15,14,4)}
+  else if(mode===1){g.fillStyle='#052e16';g.fillRect(-9,16,18,5)}
+  else{var mo=8+5*pound;g.fillStyle='#450a0a';g.fillRect(-13,14,26,mo);g.fillStyle='#fff';for(var k=0;k<4;k++)g.fillRect(-12+k*6.4,14,4.2,4);g.fillRect(-12,14+mo-3,4.2,3);g.fillRect(8,14+mo-3,4.2,3);g.fillStyle='#f5e6c8';g.beginPath();g.moveTo(-15,14+mo);g.lineTo(-11,14+mo);g.lineTo(-13,14+mo-12);g.closePath();g.fill();g.beginPath();g.moveTo(15,14+mo);g.lineTo(11,14+mo);g.lineTo(13,14+mo-12);g.closePath();g.fill();
+    if(pw>.55)for(var z=0;z<2;z++){var u=((t*1.4+z*.5)%1);g.fillStyle='rgba(255,255,255,'+(.5*(1-u))+')';g.beginPath();g.arc((z?6:-6)+Math.sin(t*4+z)*3,6-u*22,2+u*4,0,6.283);g.fill()}}
+  g.restore();g.restore()}
+function draw(g,T,p){
+  var W=360,H=270,gy=244,t=st.t,pw=st.shown,mode=T.n===0?2:(pw<.2?1:0);
+  var bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#1a0533');bg.addColorStop(1,'#4c0d1f');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(255,255,255,.5)';for(var i=0;i<26;i++){var sx=(i*97)%W,sy=(i*53)%110;g.fillRect(sx,sy,1.4,1.4)}
+  g.fillStyle='#16081f';for(var b=0;b<9;b++){var bh=40+((b*37)%50);g.fillRect(b*42,gy-bh-6,34,bh+6)}
+  g.fillStyle='#2a1030';g.fillRect(0,gy,W,H-gy);g.fillStyle='#3b1740';g.fillRect(0,gy,W,3);
+  g.strokeStyle='rgba(0,0,0,'+(.25+.5*pw)+')';g.lineWidth=2;
+  [[60,gy+6,40,gy+22,52,gy+34],[300,gy+8,318,gy+20,308,gy+36],[110,gy+4,128,gy+16,120,gy+30]].forEach(function(c){g.beginPath();g.moveTo(c[0],c[1]);g.lineTo(c[2],c[3]);g.lineTo(c[4],c[5]);g.stroke()});
+  var shake=pw>.75?Math.sin(t*40)*1.6:0,hs=st.hit*(Math.random()-.5)*16,s=.42+.58*pw;
+  g.save();g.translate(180+shake+hs-st.hit*10,gy);
+  if(pw>.45){var al=(pw-.45)*(.55+.2*Math.sin(t*8)),ag=g.createRadialGradient(0,-100*s,10,0,-100*s,170*s);ag.addColorStop(0,'rgba(248,113,113,'+al+')');ag.addColorStop(1,'rgba(248,113,113,0)');g.fillStyle=ag;g.fillRect(-180,-260,360,270)}
+  g.scale(s,s);beast(g,t,pw,mode);g.restore();
+  /* embers */
+  if(pw>.4&&Math.random()<pw*.6)st.emb.push({x:100+Math.random()*160,y:gy,vx:(Math.random()-.5)*14,vy:-30-Math.random()*50,l:1});
+  for(var e=st.emb.length-1;e>=0;e--){var m=st.emb[e];g.fillStyle='rgba(251,146,60,'+m.l+')';g.fillRect(m.x,m.y,2,2);if(m.l<=0)st.emb.splice(e,1)}
+  if(mode===2){g.fillStyle='rgba(255,255,255,.85)';g.font='bold 16px sans-serif';g.textAlign='left';g.fillText('Z',205,150+Math.sin(t*2)*3);g.font='bold 22px sans-serif';g.fillText('Z',220,128+Math.sin(t*2+1)*3);g.font='bold 28px sans-serif';g.fillText('Z',238,98+Math.sin(t*2+2)*3)}
+  /* damage numbers */
+  st.dmg.forEach(function(d){g.fillStyle='rgba(250,204,21,'+d.a+')';g.strokeStyle='rgba(120,20,20,'+d.a+')';g.lineWidth=4;g.font='bold 24px sans-serif';g.textAlign='center';g.strokeText(d.txt,230,130-d.y);g.fillText(d.txt,230,130-d.y)});
+  /* hit flash */
+  if(st.hit>0){g.fillStyle='rgba(255,255,255,'+(st.hit*.35)+')';g.fillRect(0,0,W,H)}
+  /* HUD */
+  g.textAlign='left';g.fillStyle='#fff';g.font='bold 13px sans-serif';g.fillText('DEBT BEAST',12,22);g.font='bold 11px sans-serif';g.fillStyle='#fca5a5';g.fillText(tier(T,p),12,38);
+  g.textAlign='right';g.fillStyle='#fff';g.font='bold 11px sans-serif';g.fillText('POWER '+Math.round(pw*100)+'%',W-12,22);
+  g.fillStyle='rgba(255,255,255,.2)';g.fillRect(W-122,28,110,9);var pg=g.createLinearGradient(W-122,0,W-12,0);pg.addColorStop(0,'#facc15');pg.addColorStop(1,'#ef4444');g.fillStyle=pg;g.fillRect(W-122,28,110*pw,9)}
+function step(dt,p){
+  st.t+=dt;st.shown+=(p-st.shown)*Math.min(1,dt*2.2);if(Math.abs(p-st.shown)<.002)st.shown=p;
+  st.hit=Math.max(0,st.hit-dt*2.2);
+  st.dmg.forEach(function(d){d.y+=dt*55;d.a=Math.max(0,d.a-dt*.7)});st.dmg=st.dmg.filter(function(d){return d.a>0});
+  st.emb.forEach(function(m){m.x+=m.vx*dt;m.y+=m.vy*dt;m.l-=dt*.7})}
+function stop(){if(st.anim){cancelAnimationFrame(st.anim);st.anim=null}}
+function start(){
+  stop();var cv=$('db-canvas');if(!cv)return;
+  var dpr=Math.min(2,window.devicePixelRatio||1);cv.width=360*dpr;cv.height=270*dpr;
+  var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  var last=performance.now(),still=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(now){
+    var tab=$('debtTab');if(!tab||tab.classList.contains('hidden')||document.hidden||!document.body.contains(cv)){st.anim=null;return}
+    var dt=Math.min(.05,(now-last)/1000);last=now;var T=totals(),p=power(T);if(st.shown===null)st.shown=p;
+    step(dt,p);draw(g,T,p);if(!still)st.anim=requestAnimationFrame(frame)}
+  st.anim=requestAnimationFrame(frame)}
+document.addEventListener('visibilitychange',function(){var tab=$('debtTab');if(!document.hidden&&tab&&!tab.classList.contains('hidden'))start()});
+
+/* ---------- Diwali blast ---------- */
+var snd=false,ac=null;
+function boom(){if(!snd)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();var n=ac.sampleRate*.45,buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);var s=ac.createBufferSource();s.buffer=buf;var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=380+Math.random()*300;
+  var gn=ac.createGain();gn.gain.value=.5;s.connect(f);f.connect(gn);gn.connect(ac.destination);s.start()}catch(e){}}
+window.debtBlast=function(){
+  if($('dbBlast'))return;
+  var ov=document.createElement('div');ov.id='dbBlast';ov.style.cssText='position:fixed;inset:0;z-index:10000;background:#05010f';
+  ov.innerHTML='<canvas id="dbBlastCv" style="position:absolute;inset:0;width:100%;height:100%"></canvas>'
+   +'<div style="position:absolute;left:0;right:0;top:calc(14px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;padding:0 14px"><button type="button" id="dbSnd" style="width:auto;margin:0;padding:10px 14px;background:rgba(255,255,255,.15)">\ud83d\udd07 Sound off</button><button type="button" id="dbCls" style="width:auto;margin:0;padding:10px 18px;background:rgba(255,255,255,.15)">\u2715 Close</button></div>'
+   +'<div id="dbTxt" style="position:absolute;left:0;right:0;top:36%;text-align:center;color:#fde68a;font-weight:900;pointer-events:none;text-shadow:0 0 18px #f59e0b,0 0 40px #ef4444"><div style="font-size:2.3rem">\ud83c\udf89 DEBT FREE! \ud83c\udf89</div><div style="font-size:1.3rem;margin-top:6px;color:#fff">Happy Diwali \ud83e\ude94</div><div style="font-size:.95rem;margin-top:6px;color:#fecaca">The beast is defeated. All credits cleared.</div></div>';
+  document.body.appendChild(ov);
+  var cv=$('dbBlastCv'),g=cv.getContext('2d'),W,H,run=true,P=[],R=[],last=performance.now(),spawn=0,dpr=Math.min(2,window.devicePixelRatio||1);
+  function size(){W=window.innerWidth;H=window.innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0)}size();
+  var pal=[['#fde047','#f59e0b','#fff7ed'],['#f87171','#ef4444','#fecaca'],['#4ade80','#22c55e','#dcfce7'],['#38bdf8','#0ea5e9','#e0f2fe'],['#f0abfc','#d946ef','#fae8ff'],['#fb923c','#f97316','#ffedd5']];
+  function rocket(x){R.push({x:x||W*(.12+Math.random()*.76),y:H,vx:(Math.random()-.5)*50,vy:-(H*(.85+Math.random()*.35)),ty:H*(.12+Math.random()*.38)})}
+  function burst(x,y){boom();var c=pal[Math.floor(Math.random()*pal.length)],n=70+Math.floor(Math.random()*40),ring=Math.random()<.35;
+    for(var i=0;i<n;i++){var a=ring?i/n*6.283:Math.random()*6.283,sp=ring?170:50+Math.random()*190;P.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,l:1,d:.55+Math.random()*.5,c:c[Math.floor(Math.random()*3)]})}}
+  for(var i=0;i<4;i++)setTimeout(function(){if(run)rocket()},i*250);
+  function frame(now){if(!run)return;var dt=Math.min(.05,(now-last)/1000);last=now;
+    g.globalCompositeOperation='source-over';g.fillStyle='rgba(5,1,15,.2)';g.fillRect(0,0,W,H);
+    g.globalCompositeOperation='lighter';
+    spawn-=dt;if(spawn<=0){spawn=.18+Math.random()*.35;rocket();if(Math.random()<.4)rocket()}
+    for(var i=R.length-1;i>=0;i--){var r=R[i];r.x+=r.vx*dt;r.y+=r.vy*dt;r.vy+=60*dt;g.fillStyle='#ffedd5';g.fillRect(r.x,r.y,2.4,8);
+      if(r.y<=r.ty||r.vy>-40){burst(r.x,r.y);R.splice(i,1)}}
+    for(var j=P.length-1;j>=0;j--){var p=P[j];p.vy+=140*dt;p.vx*=.992;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt*p.d*.8;if(p.l<=0){P.splice(j,1);continue}
+      g.globalAlpha=Math.max(0,p.l);g.fillStyle=p.c;g.fillRect(p.x,p.y,3.4,3.4)}
+    g.globalAlpha=1;
+    for(var k=0;k<6;k++){var sx=(k%2?W*.1:W*.9)+(Math.random()-.5)*20;g.fillStyle='rgba(253,224,71,'+Math.random()+')';g.fillRect(sx+(Math.random()-.5)*26,H-6-Math.random()*50,2,2)}
+    if(P.length>1200)P.splice(0,200);
+    requestAnimationFrame(frame)}
+  requestAnimationFrame(frame);
+  $('dbCls').onclick=function(){run=false;ov.remove()};
+  $('dbSnd').onclick=function(){snd=!snd;this.textContent=snd?'\ud83d\udd0a Sound on':'\ud83d\udd07 Sound off';if(snd)boom()};
+  ov.addEventListener('click',function(e){if(e.target===cv)burst(e.clientX,e.clientY)})};
+
+/* ---------- tab ---------- */
+window.showDebtTab=function(){
+  if(isStaff()){window.showCustomersTab();return}
+  activateTab('debt');render()};
+var CSS=document.createElement('style');CSS.textContent='.db-box{background:var(--card);border:1px solid var(--card-border);border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow-md)}'
++'.db-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.db-stats>div{background:var(--brand-light);border-radius:14px;padding:10px 12px}.db-stats .l{font-size:.64rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}.db-stats .v{font-size:1.05rem;font-weight:800;margin-top:2px}'
++'.db-big{grid-column:1/-1;background:linear-gradient(135deg,#7f1d1d,#be123c)!important;color:#fff}.db-big .l{color:#fecaca!important}.db-big .v{font-size:1.7rem!important}'
++'.db-bar{height:9px;border-radius:99px;background:var(--card-border);overflow:hidden;margin:10px 0 4px}.db-bar i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#facc15);border-radius:99px;transition:width .8s ease}'
++'.db-row{border:1px solid var(--card-border);border-radius:16px;padding:12px;margin-bottom:10px}.db-row .nm{font-weight:800}.db-row .meta{font-size:.76rem;color:var(--muted);margin-top:2px}'
++'.db-acts{display:flex;gap:6px;margin-top:10px}.db-acts button{margin:0;padding:9px 6px;font-size:.78rem;flex:1;width:auto}'
++'.db-h{display:flex;justify-content:space-between;align-items:center;font-size:.76rem;padding:6px 0;border-bottom:1px dashed var(--card-border)}'
++'.staffMode #tab-debt-btn{display:none!important}';
+document.head.appendChild(CSS);
+function render(){
+  var el=$('debtTab');if(!el||isStaff())return;
+  var T=totals(),L=list(),p=power(T),h='';
+  h+='<div class="db-box" style="padding:12px;background:#0b0620;border-color:#2a1450"><canvas id="db-canvas" style="width:100%;max-width:420px;display:block;margin:0 auto;border-radius:16px"></canvas>';
+  h+='<div class="db-stats">'
+   +'<div class="db-big"><div class="l">'+(T.n&&T.left<=0?'Debt free \ud83c\udf89':'Balance still to pay')+'</div><div class="v">'+inr(T.left)+'</div><div style="font-size:.78rem;opacity:.9">'+short(T.left)+' left of '+short(T.principal)+'</div></div>'
+   +'<div><div class="l">Paid so far</div><div class="v">'+short(T.paid)+'</div></div>'
+   +'<div><div class="l">Monthly EMI total</div><div class="v">'+short(T.emi)+'</div></div></div>'
+   +'<div class="db-bar"><i style="width:'+(T.principal>0?Math.round(T.paid/T.principal*100):0)+'%"></i></div><div style="font-size:.74rem;color:#c4b5fd">'+(T.principal>0?Math.round(T.paid/T.principal*100):0)+'% of your credits paid</div>'
+   +(T.n&&T.left<=0?'<button type="button" style="margin-top:10px;background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="debtBlast()">\ud83c\udf86 Replay Diwali blast</button>':'')+'</div>';
+  h+='<div class="db-box"><h4 style="margin:0 0 4px;font-size:1rem">\u2795 Add a credit / loan</h4><div class="hint" style="text-align:left;margin-bottom:8px">Enter each one separately: bank loan, EMI, hand loan, card outstanding...</div>'
+   +'<label>Name</label><input id="db-name" placeholder="e.g. Shop loan, Bike EMI" autocomplete="off">'
+   +'<label>Total outstanding (\u20b9)</label><input id="db-amt" type="number" inputmode="numeric" min="0" placeholder="e.g. 1500000">'
+   +'<label>Monthly EMI (\u20b9) optional</label><input id="db-emi" type="number" inputmode="numeric" min="0" placeholder="e.g. 25000">'
+   +'<button type="button" style="background:var(--brand)" onclick="dbAdd()">\u2795 Add credit</button></div>';
+  h+='<div class="db-box"><h4 style="margin:0 0 10px;font-size:1rem">\ud83d\udcdc Your credits ('+L.length+')</h4>';
+  if(!L.length)h+='<div class="hint" style="text-align:left">Nothing added yet. Add your first credit above to wake the beast.</div>';
+  L.forEach(function(d){var l=leftOf(d),pr=Number(d.principal)||0,pc=pr>0?Math.round((pr-l)/pr*100):0,id=String(d.id).replace(/'/g,'');
+    h+='<div class="db-row"><div style="display:flex;justify-content:space-between;gap:8px"><div><div class="nm">'+esc(d.name)+'</div><div class="meta">Total '+inr(pr)+(Number(d.emi)>0?' \u00b7 EMI '+inr(d.emi):'')+'</div></div><div style="text-align:right"><div style="font-weight:800;color:'+(l>0?'var(--owe)':'var(--paid)')+'">'+(l>0?inr(l):'Cleared \u2705')+'</div><div class="meta">balance</div></div></div>'
+     +'<div class="db-bar"><i style="width:'+pc+'%"></i></div>'
+     +'<div class="db-acts"><button type="button" '+(l>0?'':'disabled style="opacity:.5"')+' onclick="dbPay(\''+id+'\')">\ud83d\udcb8 Pay</button><button type="button" class="ghost" onclick="dbHist(\''+id+'\')">\ud83d\udcc5 History ('+((d.payments||[]).length)+')</button><button type="button" class="ghost" onclick="dbEdit(\''+id+'\')">\u270f\ufe0f</button><button type="button" class="ghost" style="color:var(--owe)" onclick="dbDel(\''+id+'\')">\ud83d\uddd1</button></div>';
+    if(open[d.id]){h+='<div style="margin-top:8px">';var ps=(d.payments||[]).slice().reverse();if(!ps.length)h+='<div class="hint" style="text-align:left">No payments yet.</div>';
+      ps.forEach(function(x){h+='<div class="db-h"><span>'+new Date(x.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'2-digit'})+'</span><b>'+inr(x.amount)+'</b><button type="button" class="ghost" style="width:auto;margin:0;padding:4px 10px;font-size:.7rem" onclick="dbUndo(\''+id+'\',\''+String(x.id).replace(/'/g,'')+'\')">Undo</button></div>'});h+='</div>'}
+    h+='</div>'});
+  h+='</div>';
+  el.innerHTML=h;start()}
+window.dbAdd=function(){
+  if(isStaff())return;var name=($('db-name').value||'').trim(),amt=Number($('db-amt').value)||0,emi=Number($('db-emi').value)||0;
+  if(!name){showBanner('Enter a name');return}if(amt<=0){showBanner('Enter the total outstanding amount');return}
+  var o=debtLoad(),id=String(uid()),now=Date.now();o[id]={id:id,name:name,principal:amt,emi:emi,payments:[],createdAt:now,updatedAt:now};debtSave(o);
+  showBanner('\u2705 '+name+' added: '+short(amt));st.hit=.6;render();afterDataChange()};
+window.dbPay=function(id){
+  if(isStaff())return;var o=debtLoad(),d=o[id];if(!d)return;var left=leftOf(d);if(left<=0){showBanner('Already cleared');return}
+  var v=prompt('Amount paid for '+d.name+' (balance '+inr(left)+')',String(Math.min(Number(d.emi)||left,left)));if(v===null)return;
+  var a=Number(String(v).replace(/,/g,''));if(!(a>0)){showBanner('Enter a valid amount');return}if(a>left)a=left;
+  d.payments=d.payments||[];d.payments.push({id:String(uid()),amount:a,date:Date.now()});d.updatedAt=Date.now();o[id]=d;debtSave(o);
+  st.hit=1;st.dmg.push({txt:'-'+short(a),y:0,a:1});
+  var T=totals();render();afterDataChange();
+  if(T.n>0&&T.left<=0)setTimeout(window.debtBlast,1100);else showBanner('\ud83d\udcaa Beast hit! '+short(a)+' paid. '+short(T.left)+' left')};
+window.dbHist=function(id){open[id]=!open[id];render()};
+window.dbUndo=function(id,pid){if(isStaff())return;var o=debtLoad(),d=o[id];if(!d)return;if(!confirm('Undo this payment?'))return;
+  d.payments=(d.payments||[]).filter(function(x){return String(x.id)!==pid});d.updatedAt=Date.now();o[id]=d;debtSave(o);render();afterDataChange()};
+window.dbEdit=function(id){if(isStaff())return;var o=debtLoad(),d=o[id];if(!d)return;
+  var n=prompt('Name',d.name);if(n===null)return;var a=prompt('Total outstanding amount (\u20b9)',String(d.principal));if(a===null)return;var e=prompt('Monthly EMI (\u20b9), 0 if none',String(d.emi||0));if(e===null)return;
+  a=Number(String(a).replace(/,/g,''));e=Number(String(e).replace(/,/g,''))||0;if(!n.trim()||!(a>0)){showBanner('Name and amount are needed');return}
+  d.name=n.trim();d.principal=a;d.emi=e;d.updatedAt=Date.now();o[id]=d;debtSave(o);render();afterDataChange()};
+window.dbDel=function(id){if(isStaff())return;var o=debtLoad(),d=o[id];if(!d)return;if(!confirm('Delete "'+d.name+'" and its payments?'))return;
+  o[id]={id:id,deleted:true,updatedAt:Date.now()};debtSave(o);render();afterDataChange()};
 })();
 </script>
 <script>
